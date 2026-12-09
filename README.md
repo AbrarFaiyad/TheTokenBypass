@@ -7,8 +7,6 @@
 [![CI](https://github.com/AbrarFaiyad/TheTokenBypass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AbrarFaiyad/TheTokenBypass/actions/workflows/ci.yml)
 ![Status: experimental, unofficial](https://img.shields.io/badge/status-experimental%2C%20unofficial-lightgrey)
 
-The CI badge is reserved for the planned workflow; `ci.yml` is not present yet.
-
 **Disclaimer:** Unofficial software, not affiliated with OpenAI or Anthropic. It automates the ChatGPT web UI, which may conflict with OpenAI's terms. Use it on your own account at your own risk.
 
 ## Table of contents
@@ -100,7 +98,7 @@ flowchart TD
 | Git | Required for `apply_to` or `--apply` and Git-based installation |
 | Browser | Brave, or compatible Chrome/Chromium via `PIGGYBACK_BROWSER` |
 | ChatGPT account | Signed in to the dedicated browser profile |
-| OS | Windows, macOS, Linux browser discovery; cross-platform CI matrix planned |
+| OS | Windows, macOS, Linux browser discovery; Tested in CI on Windows, macOS and Linux (Node 20 and 22) |
 | `gh` CLI | Optional for external branch and PR workflows; not used by `piggyback` |
 
 ## Package versions
@@ -235,7 +233,7 @@ No parameters. Returns JSON text with `connected`, `signedIn` and `url` on succe
 - ChatGPT sees whatever you send, including absolute path labels for appended files. Review inputs for confidential data.
 - Model output is untrusted. Patch validation is not content review. Auto-apply can modify or delete work-tree files; review changes before running code or committing.
 
-See [SECURITY.md](SECURITY.md) when available; the policy file is not present yet.
+See [SECURITY.md](SECURITY.md) for the vulnerability reporting process and threat model.
 
 ## Limitations
 
@@ -250,15 +248,15 @@ See [SECURITY.md](SECURITY.md) when available; the policy file is not present ye
 
 - Model selection.
 - Broader tests with DOM fixtures.
-- Cross-platform CI matrix in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (planned).
+- Live browser tests (ChatGPT DOM fixtures are not exercised in CI).
 - Reviewed patch workflow before mutation, beyond current path and applicability checks.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) when available; the guide is not present yet. Keep changes focused and run the existing tests before submitting a pull request:
+See [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes focused and run the checks before submitting a pull request:
 
 ```sh
-npm ci --no-audit --no-fund && node --test test/*.test.js
+npm ci --no-audit --no-fund && npm run check && npm test
 ```
 
 ## License
