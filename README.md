@@ -38,10 +38,16 @@ Optional: copy `skill/SKILL.md` to `~/.claude/skills/piggyback/SKILL.md` so Clau
 ## Tools
 | Tool | Purpose |
 |---|---|
-| `ask_chatgpt` | `prompt`, optional `files[]`, `conversation` (`"new"` or a chat URL to continue), `max_chars`, `timeout_s` |
+| `ask_chatgpt` | `prompt`, optional `files[]`, `conversation` (`"new"` or a chat URL to continue), `max_chars`, `timeout_s`, `project` (ChatGPT project URL), `apply_to` (git repo root: auto-apply the single ```diff block and return only a diffstat), `wait` (`false` returns a job id) |
+| `chatgpt_collect` | `jobs[]`, `timeout_s`: wait for background jobs started with `wait: false` |
 | `chatgpt_status` | Browser reachable and signed in? |
 
-Shell: `piggyback ask "prompt" -f file.py [--conversation URL]`.
+### Token-saving patterns
+- **Auto-apply:** ask for one ```diff block and pass `apply_to`. The diff lands in your working tree via `git apply` (paths checked, no shell, never `..`, absolute or `.git/` paths); Claude sees only the diffstat. Review with `git diff` before committing.
+- **Parallel agents:** submit several tasks with `wait: false`, then `chatgpt_collect` them. Each runs in its own tab and chat.
+- **Exact code:** answers are rebuilt as Markdown from the page; code blocks are read through ChatGPT's own "Copy code" action, captured inside the tab, so diffs are byte-exact and your system clipboard is untouched.
+
+Shell: `piggyback ask "prompt" -f file.py [--conversation URL] [--apply DIR] [--project URL]`.
 
 ## Config
 | Env | Default |

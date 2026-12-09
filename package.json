@@ -1,6 +1,6 @@
 {
   "name": "piggyback",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server that lets Claude Code piggyback on your own signed-in ChatGPT web session through Brave/Chromium, so heavy thinking and drafting cost ChatGPT quota instead of Claude tokens.",
   "type": "module",
   "bin": { "piggyback": "bin/piggyback.js" },

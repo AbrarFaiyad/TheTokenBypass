@@ -70,12 +70,12 @@ async function connectOrLaunch() {
   }
 }
 
-async function openChat(conversation) {
+async function openChat(conversation, project) {
   const browser = await connect();
   const ctx = browser.contexts()[0] ?? (await browser.newContext());
   const page = await ctx.newPage();
   try {
-    await page.goto(conversation && conversation !== "new" ? conversation : await newChatUrl(), { waitUntil: "domcontentloaded" });
+    await page.goto(conversation && conversation !== "new" ? conversation : (project ?? await newChatUrl()), { waitUntil: "domcontentloaded" });
     try {
       await page.locator(SEL.composer).first().waitFor({ state: "visible", timeout: 25000 });
     } catch {
@@ -109,9 +109,55 @@ async function lastAnswerText(page, assistant) {
   return assistant.last().evaluate(domToMarkdown);
 }
 
-export async function ask({ prompt, conversation = "new", timeoutMs = 900_000 }) {
+// Route the page's clipboard writes into a page variable. This tab is ours and
+// is closed after the call, so the user's system clipboard is never touched.
+async function hookClipboard(page) {
+  await page.evaluate(() => {
+    if (window.__pbHooked) return;
+    window.__pbHooked = true;
+    window.__pbCopied = null;
+    const cb = navigator.clipboard;
+    cb.writeText = async (t) => { window.__pbCopied = String(t); };
+    cb.write = async (items) => {
+      for (const it of items) {
+        if (it.types.includes("text/plain")) window.__pbCopied = await (await it.getType("text/plain")).text();
+      }
+    };
+    // ChatGPT's "Copy code" uses execCommand("copy") on a selected hidden textarea.
+    const exec = document.execCommand.bind(document);
+    document.execCommand = (cmd, ...rest) => {
+      if (String(cmd).toLowerCase() !== "copy") return exec(cmd, ...rest);
+      const a = document.activeElement;
+      window.__pbCopied = a && typeof a.value === "string" && a.value ? a.value : String(document.getSelection() || "");
+      return true;
+    };
+  });
+}
+
+// Some code blocks (e.g. diffs) render without their raw source in the DOM and
+// strip +/- markers visually. Their "Copy code" button still yields the exact
+// source; store it where domToMarkdown looks for it. Call only when not streaming.
+async function hydrateCodeBlocks(answer) {
+  const widgets = answer.locator('[data-client-defined-widget="code_block"]');
+  const n = await widgets.count();
+  for (let i = 0; i < n; i++) {
+    const w = widgets.nth(i);
+    const has = await w.evaluate((el) => el.matches("[data-chatgpt-copy-code]") || !!el.querySelector("[data-chatgpt-copy-code]"));
+    if (has) continue;
+    const btn = w.locator('button[aria-label="Copy code"]');
+    if (!(await btn.count())) continue;
+    await w.evaluate(() => { window.__pbCopied = null; });
+    await btn.first().click({ force: true });
+    await w.evaluate(async (el) => {
+      for (let t = 0; t < 40 && window.__pbCopied === null; t++) await new Promise((r) => setTimeout(r, 50));
+      if (window.__pbCopied !== null) el.setAttribute("data-chatgpt-copy-code", window.__pbCopied);
+    });
+  }
+}
+
+export async function ask({ prompt, conversation = "new", project, timeoutMs = 900_000 }) {
   const started = Date.now();
-  const page = await openChat(conversation);
+  const page = await openChat(conversation, project);
   try {
     const assistant = page.locator(SEL.assistant);
     const before = await assistant.count();
@@ -137,10 +183,12 @@ export async function ask({ prompt, conversation = "new", timeoutMs = 900_000 })
     const deadline = performance.now() + timeoutMs;
     const tracker = createCompletionTracker();
     let timedOut = true;
+    await hookClipboard(page);
     while (performance.now() < deadline) {
-      const t = (await assistant.count()) > before
-        ? clean(await lastAnswerText(page, assistant)) : "";
       const streaming = (await page.locator(SEL.stop).count()) > 0;
+      const answered = (await assistant.count()) > before;
+      if (answered && !streaming) await hydrateCodeBlocks(assistant.last());
+      const t = answered ? clean(await lastAnswerText(page, assistant)) : "";
       if (tracker.observe(t, streaming, performance.now())) {
         timedOut = false;
         break;

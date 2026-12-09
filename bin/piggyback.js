@@ -6,7 +6,7 @@ const usage = `piggyback <command>
   brave                      launch the dedicated Brave profile with a local debug port
   project <url>              start all new chats inside this ChatGPT project
   status                     check browser + ChatGPT sign-in
-  ask "prompt" [-f file]...  ask ChatGPT from the shell [--conversation URL]`;
+  ask "prompt" [-f file]...  ask ChatGPT [--conversation URL] [--apply DIR] [--project URL]`;
 
 try {
   if (cmd === "serve") {
@@ -28,15 +28,21 @@ try {
     process.exit(0);
   } else if (cmd === "ask") {
     const files = [];
-    let conversation;
+    let conversation, apply_to, project;
     const words = [];
     for (let i = 0; i < rest.length; i++) {
       if (rest[i] === "-f") files.push(rest[++i]);
-      else if (rest[i] === "--conversation") conversation = rest[++i];
-      else words.push(rest[i]);
+      else if (["--conversation", "--apply", "--project"].includes(rest[i])) {
+        const flag = rest[i];
+        const value = rest[++i];
+        if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+        if (flag === "--conversation") conversation = value;
+        else if (flag === "--apply") apply_to = value;
+        else project = value;
+      } else words.push(rest[i]);
     }
     if (!words.length) throw new Error(usage);
-    console.log(await (await import("../src/tool.js")).run({ prompt: words.join(" "), files, conversation, max_chars: 1e9 }));
+    console.log(await (await import("../src/tool.js")).run({ prompt: words.join(" "), files, conversation, apply_to, project, max_chars: 1e9 }));
     process.exit(0);
   } else {
     console.log(usage);

@@ -80,7 +80,9 @@ export function domToMarkdown(root) {
       const copy = all.find((n) => n.getAttribute("data-chatgpt-copy-code") !== null);
       if (!copy) return []; // A streamed widget may not have its copy payload yet.
       const label = all.find((n) => n.matches(".truncate") && n.closest('[data-markdown-copy="exclude"]'));
-      const language = label ? label.textContent.trim().toLowerCase() : "";
+      const codeEl = all.find((n) => n.getAttribute("data-language"));
+      const language = codeEl ? codeEl.getAttribute("data-language").trim().toLowerCase()
+        : label ? label.textContent.trim().toLowerCase() : "";
       return block(fenced(copy.getAttribute("data-chatgpt-copy-code"), language));
     }
     if (name === "br" || (name === "span" && node.getAttribute("data-d-whitespace") === "preserve" && node.textContent === "\n")) {
