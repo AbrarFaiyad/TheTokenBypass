@@ -25,7 +25,7 @@ Requires Node 20+ and Brave (or set `PIGGYBACK_BROWSER` to any Chromium executab
 
 ```sh
 npm install -g github:AbrarFaiyad/TheTokenBypass    # or: git clone, npm install
-piggyback brave        # opens the dedicated window; sign in to ChatGPT once, keep it open
+piggyback brave        # opens the dedicated window; sign in to ChatGPT once (tools reopen it automatically if closed)
 piggyback project https://chatgpt.com/g/g-p-<id>/project   # optional: keep all chats inside one ChatGPT project
 piggyback status
 claude mcp add piggyback -s user -- piggyback serve

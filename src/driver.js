@@ -38,11 +38,35 @@ async function connect() {
     if (b?.isConnected()) return b;
     browserP = null;
   }
-  browserP = chromium.connectOverCDP(CDP_URL, { timeout: 5000 }).catch((e) => {
+  browserP = connectOrLaunch().catch((e) => {
     browserP = null;
-    throw new PiggybackError(`Cannot reach the browser at ${CDP_URL}. Start it with: piggyback brave  (${e.message.split("\n")[0]})`);
+    throw e;
   });
   return browserP;
+}
+
+// If the dedicated browser is closed, open it and wait for its debug port.
+// Set PIGGYBACK_NO_LAUNCH=1 to disable.
+async function connectOrLaunch() {
+  try {
+    return await chromium.connectOverCDP(CDP_URL, { timeout: 5000 });
+  } catch (first) {
+    if (process.env.PIGGYBACK_NO_LAUNCH === "1")
+      throw new PiggybackError(`Cannot reach the browser at ${CDP_URL}. Start it with: piggyback brave  (${first.message.split("\n")[0]})`);
+    const { launchBrave } = await import("./brave.js");
+    launchBrave();
+    const deadline = Date.now() + 30000;
+    let last = first;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        return await chromium.connectOverCDP(CDP_URL, { timeout: 5000 });
+      } catch (e) {
+        last = e;
+      }
+    }
+    throw new PiggybackError(`Launched the browser but could not reach ${CDP_URL} within 30s (${last.message.split("\n")[0]})`);
+  }
 }
 
 async function openChat(conversation) {
