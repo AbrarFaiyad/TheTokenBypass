@@ -8,6 +8,17 @@
   "engines": { "node": ">=20" },
   "license": "MIT",
   "keywords": ["mcp", "claude-code", "chatgpt", "brave", "cdp", "playwright"],
+  "author": "AbrarFaiyad",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbrarFaiyad/TheTokenBypass.git"
+  },
+  "bugs": { "url": "https://github.com/AbrarFaiyad/TheTokenBypass/issues" },
+  "homepage": "https://github.com/AbrarFaiyad/TheTokenBypass#readme",
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "playwright-core": "^1.40.0",
