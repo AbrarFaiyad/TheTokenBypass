@@ -1,0 +1,16 @@
+{
+  "name": "piggyback",
+  "version": "0.1.0",
+  "description": "MCP server that lets Claude Code piggyback on your own signed-in ChatGPT web session through Brave/Chromium, so heavy thinking and drafting cost ChatGPT quota instead of Claude tokens.",
+  "type": "module",
+  "bin": { "piggyback": "bin/piggyback.js" },
+  "files": ["bin", "src", "skill", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "keywords": ["mcp", "claude-code", "chatgpt", "brave", "cdp", "playwright"],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "playwright-core": "^1.40.0",
+    "zod": "^3.23.0"
+  }
+}
