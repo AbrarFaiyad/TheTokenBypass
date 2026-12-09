@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { createCompletionTracker } from "./completion.js";
 
 export const CDP_URL = process.env.PIGGYBACK_CDP || "http://127.0.0.1:9222";
 export const HOME = process.env.PIGGYBACK_HOME || path.join(os.homedir(), ".piggyback");
@@ -23,7 +24,7 @@ async function newChatUrl() {
 const SEL = {
   composer: '#prompt-textarea, [contenteditable="true"]',
   send: 'button[aria-label="Send"], [data-testid="send-button"]',
-  stop: '[data-testid="stop-button"], button[aria-label^="Stop"]',
+  stop: '[data-testid="stop-button"]:visible, button[aria-label^="Stop"]:visible',
   assistant: '[data-response-body], [data-message-author-role="assistant"]',
 };
 
@@ -115,25 +116,22 @@ export async function ask({ prompt, conversation = "new", timeoutMs = 900_000 })
     await page.waitForURL(/\/c\/[0-9a-f-]{20,}/, { timeout: 30000 }).catch(() => {});
     const convUrl = page.url();
 
-    const deadline = Date.now() + timeoutMs;
-    let last = "";
-    let stable = 0;
-    while (Date.now() < deadline) {
-      await page.waitForTimeout(1000);
+    const deadline = performance.now() + timeoutMs;
+    const tracker = createCompletionTracker();
+    let timedOut = true;
+    while (performance.now() < deadline) {
+      const t = (await assistant.count()) > before
+        ? clean(await lastAnswerText(page, assistant)) : "";
       const streaming = (await page.locator(SEL.stop).count()) > 0;
-      if ((await assistant.count()) > before && !streaming) {
-        const t = await lastAnswerText(page, assistant);
-        if (t && t === last) {
-          if (++stable >= 3) break;
-        } else {
-          stable = 0;
-          last = t;
-        }
-      } else stable = 0;
+      if (tracker.observe(t, streaming, performance.now())) {
+        timedOut = false;
+        break;
+      }
+      const remaining = deadline - performance.now();
+      if (remaining > 0) await page.waitForTimeout(Math.min(1000, remaining));
     }
-    if (!last) throw new PiggybackError(`No answer after ${Math.round(timeoutMs / 1000)}s.`);
-    const timedOut = stable < 3;
-    const text = clean(last);
+    const text = tracker.text;
+    if (!text) throw new PiggybackError(`No answer after ${Math.round(timeoutMs / 1000)}s.`);
 
     await fs.mkdir(path.join(HOME, "answers"), { recursive: true });
     const file = path.join(HOME, "answers", `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(3).toString("hex")}.md`);
