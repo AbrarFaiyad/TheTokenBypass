@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createCompletionTracker } from "./completion.js";
+import { domToMarkdown } from "./markdown.js";
 
 export const CDP_URL = process.env.PIGGYBACK_CDP || "http://127.0.0.1:9222";
 export const HOME = process.env.PIGGYBACK_HOME || path.join(os.homedir(), ".piggyback");
@@ -25,7 +26,7 @@ const SEL = {
   composer: '#prompt-textarea, [contenteditable="true"]',
   send: 'button[aria-label="Send"], [data-testid="send-button"]',
   stop: '[data-testid="stop-button"]:visible, button[aria-label^="Stop"]:visible',
-  assistant: '[data-response-body], [data-message-author-role="assistant"]',
+  assistant: '[data-response-body]',
 };
 
 export class PiggybackError extends Error {}
@@ -103,16 +104,9 @@ function clean(text) {
   return text.replace(/^(Worked|Thought|Reasoned)\s+for\s+[^\n]*\n+/i, "").trim();
 }
 
-// innerText drops paragraph breaks in ChatGPT's streamed-markdown DOM, so rebuild them.
+// Evaluate the serializer in the page, where the original DOM is available.
 async function lastAnswerText(page, assistant) {
-  return assistant.last().evaluate((el) => {
-    const clone = el.cloneNode(true);
-    clone.querySelectorAll("button").forEach((n) => n.remove());
-    clone.querySelectorAll("li").forEach((n) => n.prepend("- "));
-    clone.querySelectorAll("br").forEach((n) => n.replaceWith("\n"));
-    clone.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,pre,tr,blockquote,div").forEach((n) => n.append("\n"));
-    return clone.textContent.replace(/\n{3,}/g, "\n\n").trim();
-  });
+  return assistant.last().evaluate(domToMarkdown);
 }
 
 export async function ask({ prompt, conversation = "new", timeoutMs = 900_000 }) {
