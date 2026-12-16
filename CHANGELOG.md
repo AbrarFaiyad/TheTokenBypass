@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-16
+
+### Changed
+
+- The skill and the `ask_chatgpt` description now direct the harness model to send one small task per call and to run independent tasks in parallel.
+
 ## [0.2.1] - 2026-12-16
 
 ### Changed

@@ -7,11 +7,11 @@ import { createJobs } from "./jobs.js";
 
 export async function serve() {
   const { submit, collect } = createJobs(run);
-  const server = new McpServer({ name: "piggyback", version: "0.2.1" });
+  const server = new McpServer({ name: "piggyback", version: "0.2.2" });
 
   server.tool(
     "ask_chatgpt",
-    "Ask the user's signed-in ChatGPT web (no local access). Full answer saved to a file.",
+    "Ask the user's signed-in ChatGPT web (no local access). Treat ChatGPT web as a subagent and give it one small task per call (at most about 2 files). Split larger work and run independent tasks with wait=false. Full answer saved to a file.",
     {
       prompt: z.string().min(1).describe("Self-contained prompt."),
       files: z.array(z.string()).optional().describe("Local files to append."),

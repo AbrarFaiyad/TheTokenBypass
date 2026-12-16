@@ -1,15 +1,25 @@
 ---
 name: piggyback
-description: Delegate heavy thinking, long drafting, brainstorming or second opinions to the user's ChatGPT web session through the piggyback MCP tool ask_chatgpt, to save Claude tokens. Use when a task is text-in/text-out and does not need the local machine.
+description: Use ChatGPT web as a subagent through the piggyback MCP tool ask_chatgpt. The harness model splits work into small tasks, runs them in parallel and reviews each result. Also for reviews, drafts and second opinions.
 ---
 
 # piggyback
 
 Tool: `ask_chatgpt` (MCP server `piggyback`).
 
-Delegate when the job is self-contained text work: long reasoning, drafts, outlines, reviews of a pasted diff or file, brainstorming, a second opinion on a plan.
+Use it as a subagent. You plan and split the work. You also review and merge it. ChatGPT web does one small task per call. Never ask it for a whole package, app or feature in one prompt.
 
-Do not delegate when it needs the filesystem, shell, tests, or the current conversation: ChatGPT cannot see any of that. Do those yourself.
+A task has one behavior and touches at most 2 files. Write its interfaces in the prompt, and name one check that you can run.
+
+## Building several tasks
+1. List the tasks, the files of each and their order. Commit and push first if ChatGPT reads from GitHub.
+2. Send up to 3 tasks that share no file and do not depend on each other. Set `wait` to false and pass `apply_to`. Start a new conversation for each task. Then call `chatgpt_collect`.
+3. Review each diff and run its check. Send fixes to the same conversation, at most 2 rounds, then do the task yourself.
+4. Commit passing tasks before the next wave. Review the whole change at the end.
+
+For single calls, make one request per call. A request is one question, one review or one draft.
+
+ChatGPT cannot see your filesystem, shell or conversation. Keep tasks that need those for yourself.
 
 How:
 1. Write a self-contained prompt: goal, constraints, output format. ChatGPT has no session context.

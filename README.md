@@ -13,7 +13,7 @@
 
 - [Why](#why)
 - [How it works](#how-it-works)
-- [Build loop](#build-loop)
+- [Subagent workflow](#subagent-workflow)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Package versions](#package-versions)
@@ -59,23 +59,26 @@ sequenceDiagram
 
 See [architecture](docs/ARCHITECTURE.md) for module responsibilities and data flow.
 
-## Build loop
+## Subagent workflow
 
-Example `chatgpt-builder` workflow for an external worker and orchestrator. The retry policy, verification, commits, pushes and merges are not implemented by `piggyback`. Use a separate branch and review each generated change.
+The model in your harness orchestrates, and ChatGPT web acts as its subagent. Each call carries one small task. `piggyback` runs the calls and applies the diffs. Splitting, review, retries, commits and merges stay with the orchestrator. See [the skill](skill/SKILL.md).
 
 ```mermaid
 flowchart TD
-    A[Worker receives brief] --> B[ask_chatgpt with apply_to]
-    B --> C[Validate and git apply]
-    C --> D[Worker reviews diff and runs verification]
-    D --> E{Verified?}
-    E -->|No| F{Fewer than 3 feedback rounds?}
-    F -->|Yes| G[Send feedback and request corrected diff]
-    G --> B
-    F -->|No| H[Report failure to orchestrator]
-    E -->|Yes| I[Commit and push branch]
-    I --> J[Report to orchestrator]
-    J --> K[Orchestrator audits and merges if approved]
+    A[Orchestrator splits the plan into small tasks] --> B[Wave of up to 3 independent tasks]
+    B --> C1[ask_chatgpt task 1]
+    B --> C2[ask_chatgpt task 2]
+    B --> C3[ask_chatgpt task 3]
+    C1 --> D[chatgpt_collect]
+    C2 --> D
+    C3 --> D
+    D --> E[Orchestrator reviews each diff and runs checks]
+    E --> F{Passed?}
+    F -->|No, under 2 rounds| G[Send fix to the same conversation]
+    G --> E
+    F -->|No, limit reached| H[Orchestrator or another agent finishes the task]
+    F -->|Yes| I[Commit, then next wave]
+    H --> I
 ```
 
 ## Features
