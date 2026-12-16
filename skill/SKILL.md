@@ -21,3 +21,5 @@ How:
 Never send secrets. The tool refuses obvious ones; do not try to bypass that.
 
 If the tool errors with "not signed in" or "Cannot reach the browser", tell the user to run `piggyback brave` and sign in; do not retry in a loop.
+
+The model is fixed at `6.2 Sol Instant`, a fast model. Check code and reasoning from this model with extra care.

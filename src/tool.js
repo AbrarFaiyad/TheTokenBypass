@@ -26,5 +26,5 @@ export async function run({ prompt, files, conversation, max_chars = 8000, timeo
   // Cap every inline answer, including failed applies; the full text stays in r.file.
   if (shown.length > max_chars) shown = shown.slice(0, max_chars) + `\n\n[truncated ${shown.length - max_chars} chars]`;
   const note = r.timedOut ? "\n[warning: timed out, answer may be partial]" : "";
-  return `${shown}\n\n---\n[piggyback] ${r.seconds}s | full answer: ${r.file} | continue with conversation: ${r.url}${note}`;
+  return `${shown}\n\n---\n[piggyback] ${r.seconds}s | ${r.model} | full answer: ${r.file} | continue with conversation: ${r.url}${note}`;
 }

@@ -87,6 +87,7 @@ flowchart TD
 - Project routing: choose a default ChatGPT project or override it for a new chat.
 - Conversation continuation: pass the conversation URL from the previous result.
 - Secret and sensitive-path guards: reject known secret patterns and sensitive paths by default.
+- Fixed model. The tool selects `6.2 Sol Instant` before typing and sends nothing without confirmation from the picker.
 - Exact code-block capture: use the copy-code payload where available, preserving whitespace and diff markers without writing to the system clipboard.
 
 ## Requirements
@@ -241,12 +242,11 @@ See [SECURITY.md](SECURITY.md) for the vulnerability reporting process and threa
 - ChatGPT plan, message and rate limits still apply. The tool does not bypass authentication or human verification.
 - Calls can take seconds to minutes. Timeout results may be partial; a missing answer is an error.
 - The default setup uses one dedicated Brave/Chromium profile and CDP endpoint shared by all calls.
-- No model picker in this release; the web session determines the model.
+- Every prompt runs on `6.2 Sol Instant`. No option selects another model.
 - Reconstructed Markdown can differ from the on-page rendering. Code widgets without accessible copy payloads can be omitted.
 
 ## Roadmap
 
-- Model selection.
 - Broader tests with DOM fixtures.
 - Live browser tests (ChatGPT DOM fixtures are not exercised in CI).
 - Reviewed patch workflow before mutation, beyond current path and applicability checks.

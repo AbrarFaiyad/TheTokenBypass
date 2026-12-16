@@ -14,6 +14,7 @@
 | [`src/completion.js`](../src/completion.js) | Track the latest nonempty answer and detect a continuous quiet interval |
 | [`src/markdown.js`](../src/markdown.js) | Serialize the rendered DOM and available code-copy payloads as Markdown |
 | [`src/guards.js`](../src/guards.js) | Read and label text files; reject sensitive paths, known secrets, oversized and NUL-containing files |
+| [`src/model.js`](../src/model.js) | Select `6.2 Sol Instant` in the model picker and stop the send without confirmation |
 | [`src/patch.js`](../src/patch.js) | Extract a single fenced patch, validate paths and apply through Git |
 | [`src/jobs.js`](../src/jobs.js) | In-memory background job submission and timed collection |
 
@@ -35,6 +36,7 @@ flowchart TD
     Tool --> Patch[patch.js]
     Driver --> Markdown[markdown.js]
     Driver --> Completion[completion.js]
+    Driver --> Model[model.js]
     Driver -.-> Brave
     Brave --> Driver
 ```

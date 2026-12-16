@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-16
+
+### Changed
+
+- Every prompt now runs on `6.2 Sol Instant`. The tool sends nothing if the model picker does not confirm this model.
+- The result footer names the model.
+
+### Removed
+
+- The Chat mode switch and the `model` and `effort` settings from commit `70ab085`.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

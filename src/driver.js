@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createCompletionTracker } from "./completion.js";
 import { domToMarkdown } from "./markdown.js";
+import { ensureModel } from "./model.js";
 
 export const CDP_URL = process.env.PIGGYBACK_CDP || "http://127.0.0.1:9222";
 export const HOME = process.env.PIGGYBACK_HOME || path.join(os.homedir(), ".piggyback");
@@ -22,88 +23,14 @@ async function newChatUrl() {
   return process.env.PIGGYBACK_PROJECT || (await readConfig()).project || "https://chatgpt.com/";
 }
 
-// Every ask runs in ChatGPT's Chat mode, never Work: Work is restricted and draws on a
-// different usage pool. The model and reasoning level are pinned too (config.json "model" and
-// "effort", or PIGGYBACK_MODEL / PIGGYBACK_EFFORT). Defaults: GPT-6.2, High.
-async function wantedModel() {
-  const cfg = await readConfig();
-  return {
-    model: process.env.PIGGYBACK_MODEL || cfg.model || "GPT-6.2",
-    effort: process.env.PIGGYBACK_EFFORT || cfg.effort || "High",
-  };
-}
-
 const SEL = {
   composer: '#prompt-textarea, [contenteditable="true"]',
   send: 'button[aria-label="Send"], [data-testid="send-button"]',
   stop: '[data-testid="stop-button"]:visible, button[aria-label^="Stop"]:visible',
   assistant: '[data-response-body]',
-  modelButton: 'button[aria-label="Select ChatGPT model"]:visible',
 };
 
 export class PiggybackError extends Error {}
-
-// The Chat/Work switch above the composer is a pair of buttons with aria-pressed. If Chat is
-// not pressed, press it and wait until it is. If there is no switch at all (an existing
-// conversation page), there is nothing to change. If the switch exists but Chat cannot be
-// selected, refuse to send. Returns true when it had to switch.
-async function ensureChatMode(page) {
-  const chat = page.locator("button[aria-pressed]:visible").filter({ hasText: /^\s*Chat\s*$/ }).first();
-  if (!(await chat.count())) return false;
-  if ((await chat.getAttribute("aria-pressed")) === "true") return false;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if ((await chat.getAttribute("aria-pressed")) === "true") return true;
-    await chat.click();
-    for (let t = 0; t < 20 && (await chat.getAttribute("aria-pressed")) !== "true"; t++) await page.waitForTimeout(250);
-  }
-  if ((await chat.getAttribute("aria-pressed")) !== "true")
-    throw new PiggybackError("Could not switch ChatGPT to Chat mode; refusing to send in Work mode.");
-  return true;
-}
-
-// Pick the model (a menu radio item whose name starts with `model`) and the reasoning level
-// (the slider in the same menu, moved with the arrow keys until its status reads `effort`).
-async function ensureModel(page) {
-  const { model, effort } = await wantedModel();
-  const btn = page.locator(SEL.modelButton).first();
-  if (!(await btn.count())) return;
-  const menuOpen = async () => {
-    await btn.click();
-    await page.locator('[role="menu"]:visible').first().waitFor({ timeout: 5000 });
-  };
-  const close = () => page.keyboard.press("Escape");
-  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const item = () =>
-    page.locator('[role="menu"]:visible [role="menuitemradio"]').filter({ hasText: new RegExp(`^\\s*${esc(model)}(\\s|$)`) }).first();
-
-  await menuOpen();
-  if (!(await item().count())) {
-    await close();
-    throw new PiggybackError(`Model "${model}" is not in the ChatGPT model menu; refusing to send.`);
-  }
-  if ((await item().getAttribute("aria-checked")) !== "true") {
-    await item().click();
-    await page.waitForTimeout(600);
-    if (!(await page.locator('[role="menu"]:visible').count())) await menuOpen();
-  }
-  const status = page.locator('[role="menu"]:visible [role="status"]').first();
-  const slider = page.locator('[role="menu"]:visible [role="slider"]').first();
-  const level = async () => ((await status.innerText().catch(() => "")) || "").trim();
-  const wanted = new RegExp(`^${esc(effort)}\\b`, "i");
-  if (!wanted.test(await level()) && (await slider.count())) {
-    await slider.focus();
-    for (const key of ["ArrowRight", "ArrowLeft"]) {
-      for (let i = 0; i < 6 && !wanted.test(await level()); i++) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(250);
-      }
-      if (wanted.test(await level())) break;
-    }
-  }
-  const ok = wanted.test(await level()) && (await item().getAttribute("aria-checked")) === "true";
-  await close();
-  if (!ok) throw new PiggybackError(`Could not set ChatGPT to ${model} ${effort}; refusing to send.`);
-}
 
 let browserP = null;
 
@@ -148,15 +75,10 @@ async function openChat(conversation, project) {
   const browser = await connect();
   const ctx = browser.contexts()[0] ?? (await browser.newContext());
   const page = await ctx.newPage();
-  const target = conversation && conversation !== "new" ? conversation : (project ?? await newChatUrl());
-  const load = async () => {
-    await page.goto(target, { waitUntil: "domcontentloaded" });
-    await page.locator(SEL.composer).first().waitFor({ state: "visible", timeout: 25000 });
-    await page.waitForTimeout(1500); // the mode switch and model menu render after the composer
-  };
   try {
+    await page.goto(conversation && conversation !== "new" ? conversation : (project ?? await newChatUrl()), { waitUntil: "domcontentloaded" });
     try {
-      await load();
+      await page.locator(SEL.composer).first().waitFor({ state: "visible", timeout: 25000 });
     } catch {
       const out = (await page.getByRole("button", { name: /log in|sign in/i }).count()) > 0 || /auth|login/.test(page.url());
       throw new PiggybackError(
@@ -165,16 +87,6 @@ async function openChat(conversation, project) {
           : "ChatGPT composer not found (UI changed, human-verification page, or rate limit). Look at the piggyback browser window."
       );
     }
-    // Switching mode can leave another conversation's answers on the page, which would be
-    // read as this answer. Reload the target in Chat mode and check the mode again.
-    if (await ensureChatMode(page)) {
-      await load();
-      if (await ensureChatMode(page)) await load();
-      const chat = page.locator("button[aria-pressed]:visible").filter({ hasText: /^\s*Chat\s*$/ }).first();
-      if ((await chat.count()) && (await chat.getAttribute("aria-pressed")) !== "true")
-        throw new PiggybackError("ChatGPT left Chat mode after reload; refusing to send.");
-    }
-    await ensureModel(page);
     return page;
   } catch (e) {
     await page.close().catch(() => {});
@@ -251,6 +163,11 @@ export async function ask({ prompt, conversation = "new", project, timeoutMs = 9
     const assistant = page.locator(SEL.assistant);
     const before = await assistant.count();
 
+    // Mandatory model check before anything is typed.
+    const model = await ensureModel(page).catch((e) => {
+      throw new PiggybackError(e.message);
+    });
+
     await page.locator(SEL.composer).first().click();
     // ChatGPT persists unsent drafts per page; clear before pasting.
     await page.keyboard.press("ControlOrMeta+A");
@@ -292,7 +209,7 @@ export async function ask({ prompt, conversation = "new", project, timeoutMs = 9
     const file = path.join(HOME, "answers", `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(3).toString("hex")}.md`);
     await fs.writeFile(file, text, "utf8");
 
-    return { text, file, url: convUrl, seconds: Math.round((Date.now() - started) / 1000), timedOut };
+    return { text, file, model, url: convUrl, seconds: Math.round((Date.now() - started) / 1000), timedOut };
   } finally {
     await page.close().catch(() => {});
   }
