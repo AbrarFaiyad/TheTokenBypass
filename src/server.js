@@ -7,7 +7,7 @@ import { createJobs } from "./jobs.js";
 
 export async function serve() {
   const { submit, collect } = createJobs(run);
-  const server = new McpServer({ name: "piggyback", version: "0.2.2" });
+  const server = new McpServer({ name: "piggyback", version: "0.2.3" });
 
   server.tool(
     "ask_chatgpt",

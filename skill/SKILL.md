@@ -13,7 +13,7 @@ A task has one behavior and touches at most 2 files. Write its interfaces in the
 
 ## Building several tasks
 1. List the tasks, the files of each and their order. Commit and push first if ChatGPT reads from GitHub.
-2. Send up to 3 tasks that share no file and do not depend on each other. Set `wait` to false and pass `apply_to`. Start a new conversation for each task. Then call `chatgpt_collect`.
+2. Send up to 10 tasks that share no file and do not depend on each other. Give tasks beyond 10 to Codex (GPT-Terra). Set `wait` to false and pass `apply_to`. Start a new conversation for each task. Then call `chatgpt_collect`.
 3. Review each diff and run its check. Send fixes to the same conversation, at most 2 rounds, then do the task yourself.
 4. Commit passing tasks before the next wave. Review the whole change at the end.
 

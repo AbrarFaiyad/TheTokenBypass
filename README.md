@@ -65,10 +65,12 @@ The model in your harness orchestrates, and ChatGPT web acts as its subagent. Ea
 
 ```mermaid
 flowchart TD
-    A[Orchestrator splits the plan into small tasks] --> B[Wave of up to 3 independent tasks]
+    A[Orchestrator splits the plan into small tasks] --> B[Wave of up to 10 independent tasks]
+    A --> T[Tasks beyond 10 go to Codex GPT-Terra]
+    T --> E
     B --> C1[ask_chatgpt task 1]
     B --> C2[ask_chatgpt task 2]
-    B --> C3[ask_chatgpt task 3]
+    B --> C3[ask_chatgpt task 10]
     C1 --> D[chatgpt_collect]
     C2 --> D
     C3 --> D
